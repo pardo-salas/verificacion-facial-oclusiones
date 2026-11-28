@@ -1,1 +1,239 @@
-{"models": []}
+{
+  "models": [
+    {
+      "version": "v1_eigenfaces-001",
+      "model_name": "v1_eigenfaces",
+      "stage": "rejected",
+      "created_at": "2026-11-28T16:38:29.708975+00:00",
+      "git_sha": "14d27987b383cfc3eeea55b4da42b08eff741efe",
+      "data_fingerprint": "d9acbd1dbf5e31eabe3626d4bbb7e6a6394eb401763f3960b927631a3123645f",
+      "params": {
+        "n_components": 100
+      },
+      "artifact_sha256": "ab4a6cea3894bbd2b368bfcbceef9e5a0b3ac0541a93aa06ad5782708c448ab6",
+      "metrics": {
+        "threshold": 0.2511613070964813,
+        "overall": {
+          "auc": 0.6596607777777777,
+          "eer": 0.39383333333333337,
+          "far": 0.010666666666666666,
+          "frr": 0.879,
+          "tar": 0.121,
+          "n_pairs": 6000,
+          "eer_compuesto": 0.38625000000000004
+        },
+        "by_condition": {
+          "sin_oclusion": {
+            "auc": 0.7132622222222222,
+            "eer": 0.3493333333333334,
+            "far": 0.014666666666666666,
+            "frr": 0.7973333333333333,
+            "tar": 0.20266666666666666,
+            "n_pairs": 1500
+          },
+          "cubrebocas": {
+            "auc": 0.6555395555555555,
+            "eer": 0.3893333333333333,
+            "far": 0.006666666666666667,
+            "frr": 0.9066666666666666,
+            "tar": 0.09333333333333338,
+            "n_pairs": 1500
+          },
+          "lentes": {
+            "auc": 0.658848,
+            "eer": 0.4,
+            "far": 0.014666666666666666,
+            "frr": 0.876,
+            "tar": 0.124,
+            "n_pairs": 1500
+          },
+          "cubrebocas_y_lentes": {
+            "auc": 0.6120391111111111,
+            "eer": 0.42533333333333334,
+            "far": 0.006666666666666667,
+            "frr": 0.936,
+            "tar": 0.06399999999999995,
+            "n_pairs": 1500
+          }
+        },
+        "robustness": {
+          "iluminacion_baja": {
+            "auc": 0.6645013333333334,
+            "eer": 0.3786666666666667,
+            "far": 0.012,
+            "frr": 0.8986666666666666,
+            "tar": 0.10133333333333339,
+            "n_pairs": 1500
+          }
+        },
+        "latency_ms_per_pair": 0.7403867899999739,
+        "model_size_kb": 1132.8935546875,
+        "train_seconds": 17.77733826637268,
+        "validation_threshold_far": 0.01,
+        "gate_failures": [
+          "AUC 0.660 < 0.8",
+          "EER 0.394 > 0.28",
+          "EER cubrebocas 0.389 > 0.33"
+        ]
+      }
+    },
+    {
+      "version": "v2_lbp_regional-001",
+      "model_name": "v2_lbp_regional",
+      "stage": "rejected",
+      "created_at": "2026-11-28T16:38:29.710516+00:00",
+      "git_sha": "14d27987b383cfc3eeea55b4da42b08eff741efe",
+      "data_fingerprint": "d9acbd1dbf5e31eabe3626d4bbb7e6a6394eb401763f3960b927631a3123645f",
+      "params": {
+        "lbp_points": 16,
+        "lbp_radius": 2,
+        "grid": [
+          8,
+          6
+        ],
+        "pca_components": 200,
+        "upper_weight": 0.4
+      },
+      "artifact_sha256": "6aa232f95a75e022afacc4940eab3330c4e63c953c88add712754f887a38ea67",
+      "metrics": {
+        "threshold": 0.2637201038500572,
+        "overall": {
+          "auc": 0.7215248888888889,
+          "eer": 0.3415,
+          "far": 0.008,
+          "frr": 0.8596666666666667,
+          "tar": 0.1403333333333333,
+          "n_pairs": 6000,
+          "eer_compuesto": 0.3524166666666667
+        },
+        "by_condition": {
+          "sin_oclusion": {
+            "auc": 0.7631075555555555,
+            "eer": 0.30666666666666664,
+            "far": 0.014666666666666666,
+            "frr": 0.7893333333333333,
+            "tar": 0.21066666666666667,
+            "n_pairs": 1500
+          },
+          "cubrebocas": {
+            "auc": 0.7321671111111112,
+            "eer": 0.33199999999999996,
+            "far": 0.005333333333333333,
+            "frr": 0.8733333333333333,
+            "tar": 0.1266666666666667,
+            "n_pairs": 1500
+          },
+          "lentes": {
+            "auc": 0.7288444444444444,
+            "eer": 0.3353333333333333,
+            "far": 0.006666666666666667,
+            "frr": 0.8466666666666667,
+            "tar": 0.15333333333333332,
+            "n_pairs": 1500
+          },
+          "cubrebocas_y_lentes": {
+            "auc": 0.6595875555555555,
+            "eer": 0.388,
+            "far": 0.005333333333333333,
+            "frr": 0.9293333333333333,
+            "tar": 0.07066666666666666,
+            "n_pairs": 1500
+          }
+        },
+        "robustness": {
+          "iluminacion_baja": {
+            "auc": 0.688487111111111,
+            "eer": 0.36333333333333334,
+            "far": 0.005333333333333333,
+            "frr": 0.944,
+            "tar": 0.05600000000000005,
+            "n_pairs": 1500
+          }
+        },
+        "latency_ms_per_pair": 12.266465529999948,
+        "model_size_kb": 4769.9912109375,
+        "train_seconds": 258.9062533378601,
+        "validation_threshold_far": 0.01,
+        "gate_failures": [
+          "AUC 0.722 < 0.8",
+          "EER 0.342 > 0.28",
+          "EER cubrebocas 0.332 > 0.33"
+        ]
+      }
+    },
+    {
+      "version": "v3_arcface-001",
+      "model_name": "v3_arcface",
+      "stage": "staging",
+      "created_at": "2026-11-28T16:38:29.714673+00:00",
+      "git_sha": "14d27987b383cfc3eeea55b4da42b08eff741efe",
+      "data_fingerprint": "d9acbd1dbf5e31eabe3626d4bbb7e6a6394eb401763f3960b927631a3123645f",
+      "params": {
+        "onnx_path": "models_ext/w600k_mbf.onnx",
+        "flip_tta": true
+      },
+      "artifact_sha256": "2022399cbc6bec9496b768845125dc08e6e9d4f6a56c75a4dff1303270ca5f76",
+      "metrics": {
+        "threshold": 0.24792809784412384,
+        "overall": {
+          "auc": 0.9484273333333334,
+          "eer": 0.118,
+          "far": 0.012333333333333333,
+          "frr": 0.24533333333333332,
+          "tar": 0.7546666666666667,
+          "n_pairs": 6000,
+          "eer_compuesto": 0.13466666666666666
+        },
+        "by_condition": {
+          "sin_oclusion": {
+            "auc": 0.9852728888888889,
+            "eer": 0.04666666666666665,
+            "far": 0.013333333333333334,
+            "frr": 0.076,
+            "tar": 0.924,
+            "n_pairs": 1500
+          },
+          "cubrebocas": {
+            "auc": 0.9709617777777777,
+            "eer": 0.08399999999999999,
+            "far": 0.010666666666666666,
+            "frr": 0.17333333333333334,
+            "tar": 0.8266666666666667,
+            "n_pairs": 1500
+          },
+          "lentes": {
+            "auc": 0.9723786666666665,
+            "eer": 0.08666666666666667,
+            "far": 0.012,
+            "frr": 0.15866666666666668,
+            "tar": 0.8413333333333333,
+            "n_pairs": 1500
+          },
+          "cubrebocas_y_lentes": {
+            "auc": 0.857952,
+            "eer": 0.21999999999999997,
+            "far": 0.013333333333333334,
+            "frr": 0.5733333333333334,
+            "tar": 0.42666666666666664,
+            "n_pairs": 1500
+          }
+        },
+        "robustness": {
+          "iluminacion_baja": {
+            "auc": 0.9257724444444443,
+            "eer": 0.15133333333333335,
+            "far": 0.016,
+            "frr": 0.31466666666666665,
+            "tar": 0.6853333333333333,
+            "n_pairs": 1500
+          }
+        },
+        "latency_ms_per_pair": 32.480111685,
+        "model_size_kb": 12372.8916015625,
+        "train_seconds": 509.66666769981384,
+        "validation_threshold_far": 0.01,
+        "gate_failures": []
+      }
+    }
+  ]
+}

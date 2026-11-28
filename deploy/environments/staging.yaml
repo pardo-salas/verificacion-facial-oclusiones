@@ -1,3 +1,18 @@
 # Estado deseado del ambiente (GitOps). Generado por el pipeline; no editar a mano.
 environment: staging
-model_version: null
+model_version: v3_arcface-001
+model_name: v3_arcface
+model_file: v3_arcface.joblib
+model_sha256: 2022399cbc6bec9496b768845125dc08e6e9d4f6a56c75a4dff1303270ca5f76
+threshold_source: validación (FAR objetivo)
+image: ghcr.io/pardo-salas/verificacion-facial-oclusiones:v3_arcface-001-14d2798
+git_sha: 14d27987b383cfc3eeea55b4da42b08eff741efe
+promoted_at: '2026-11-28T16:47:36.082956+00:00'
+promoted_by: github-actions/pardo-salas
+metrics:
+  auc: 0.9484
+  eer: 0.118
+  far: 0.0123
+  frr: 0.2453
+  tar: 0.7547
+  eer_compuesto: 0.1347
