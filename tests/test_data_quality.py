@@ -7,7 +7,7 @@ from faceverif.data_checks import DataValidationError, validate_dataset, validat
 
 
 def test_clean_dataset_passes(synth):
-    r = validate_dataset(synth, expected_shape=(62, 47))
+    r = validate_dataset(synth, expected_shape=(125, 94))
     assert r["passed"], r["errors"]
 
 
@@ -44,7 +44,7 @@ def test_leakage_is_detected(synth):
 def test_pairs_are_balanced_and_correct(synth):
     a, b, y = make_pairs(synth, 300, "cubrebocas", seed=0)
     validate_pairs(y)
-    assert a.shape == b.shape == (300, 62, 47)
+    assert a.shape == b.shape == (300, 125, 94)
 
 
 def test_unbalanced_pairs_rejected():

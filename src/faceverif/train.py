@@ -22,7 +22,7 @@ from . import audit, registry
 from .data import load_dataset, make_pairs, split_by_identity
 from .data_checks import validate_dataset, validate_pairs, validate_splits
 from .metrics import summarize, threshold_at_far
-from .model import build
+from .model import available, build
 from .occlusion import CONDITIONS, apply_condition, darken
 
 
@@ -147,14 +147,14 @@ def save_plots(results: dict, out_dir: str, sample_ds) -> None:
         plt.close(fig)
 
     fig, ax = plt.subplots(figsize=(7, 4))
-    width = 0.38
+    width = 0.8 / max(len(results), 1)
     xs = np.arange(len(CONDITIONS))
     for k, (name, r) in enumerate(results.items()):
         vals = [r["metrics"]["by_condition"][c]["eer"] for c in CONDITIONS]
-        bars = ax.bar(xs + (k - 0.5) * width, vals, width, label=name)
+        bars = ax.bar(xs + (k - (len(results) - 1) / 2) * width, vals, width, label=name)
         ax.bar_label(bars, fmt="%.2f", fontsize=8)
     ax.set_xticks(xs, CONDITIONS, fontsize=9)
-    ax.set(ylabel="EER (menor es mejor)", title="Comparación v1 vs v2 por condición")
+    ax.set(ylabel="EER (menor es mejor)", title="Comparación de modelos por condición")
     ax.legend()
     fig.tight_layout()
     fig.savefig(os.path.join(out_dir, "comparacion_eer.png"), dpi=130)
@@ -219,6 +219,9 @@ def main(argv=None) -> int:
 
     results = {}
     for name in cfg["models"]:
+        if not available(name, cfg):
+            print(f"[modelo] {name}: omitido (falta {cfg['models'][name].get('onnx_path')})", flush=True)
+            continue
         ts = time.time()
         model = build(name, cfg).fit(train.images, train.labels)
         val_m, _, _ = evaluate(model, val, cfg, seed_offset=100)

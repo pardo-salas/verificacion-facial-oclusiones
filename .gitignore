@@ -6,3 +6,4 @@ __pycache__/
 artifacts/
 reports/
 audit/inference_audit.jsonl
+models_ext/

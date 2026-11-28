@@ -46,7 +46,7 @@ def load_lfw(min_faces_per_person: int, resize: float) -> FaceDataset:
     return FaceDataset(images, lfw.target.astype(int), list(lfw.target_names))
 
 
-def make_synthetic(n_ids: int = 40, per_id: int = 12, shape=(62, 47), seed: int = 0) -> FaceDataset:
+def make_synthetic(n_ids: int = 40, per_id: int = 12, shape=(125, 94), seed: int = 0) -> FaceDataset:
     """Rostros sintéticos (patrones suaves por identidad + ruido) para pruebas sin red.
 
     NO sustituyen a LFW para medir desempeño; sólo permiten probar el pipeline de punta a punta.

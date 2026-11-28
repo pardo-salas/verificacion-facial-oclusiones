@@ -18,7 +18,6 @@ def cfg():
     c = copy.deepcopy(c)
     c["data"]["source"] = "synthetic"
     c["data"]["pairs_per_condition"] = 200
-    c["search"]["v2_lbp_regional"] = c["search"]["v2_lbp_regional"][:2]   # CI rápido
     return c
 
 

@@ -47,7 +47,14 @@ jobs:
         with:
           path: ~/scikit_learn_data
           key: lfw-funneled-v1
-      - name: Entrenar v1 (Eigenfaces) y v2 (LBP regional), evaluar y aplicar compuertas
+      - name: Caché del modelo preentrenado ArcFace
+        uses: actions/cache@v4
+        with:
+          path: models_ext
+          key: arcface-buffalo_s-v0.7
+      - name: Descargar ArcFace (ONNX) y registrar su hash
+        run: bash scripts/download_arcface.sh models_ext
+      - name: Entrenar v1, v2 y v3 (ArcFace), evaluar y aplicar compuertas
         run: |
           mkdir -p reports
           python -m faceverif.train --params params.yaml 2>&1 | tee reports/train.log
