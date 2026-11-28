@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["registry/**", "audit/**", "deploy/environments/**", "docs/**", "**.md"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PYTHONPATH: src
+
+jobs:
+  calidad-y-pruebas:
+    name: Lint + pruebas (código, datos, API, e2e)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint (ruff)
+        run: ruff check src tests scripts
+      - name: Pruebas automatizadas
+        run: pytest -v --cov=faceverif --cov-report=term --cov-report=xml --junitxml=reports/junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reportes-pruebas
+          path: |
+            reports/junit.xml
+            coverage.xml
+
+  contenedor:
+    name: Build de imagen + prueba de humo (modelo sintético)
+    needs: calidad-y-pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Entrenamiento rápido con datos sintéticos (sólo para probar la imagen)
+        run: python -m faceverif.train --params params.yaml --source synthetic --registry /tmp/reg.json --audit /tmp/audit.jsonl
+      - name: Construir imagen
+        run: docker build --build-arg MODEL_FILE=artifacts/models/v2_lbp_regional.joblib --build-arg MODEL_VERSION=ci-${GITHUB_SHA::7} -t faceverif:ci .
+      - name: Levantar contenedor y probar endpoints
+        run: |
+          docker run -d -p 8080:8080 --name faceverif faceverif:ci
+          python scripts/smoke_test.py --url http://localhost:8080 --pairs reports/smoke_pairs.npz --rounds 1 --out reports/smoke_ci.json
+      - if: always()
+        run: docker logs faceverif || true

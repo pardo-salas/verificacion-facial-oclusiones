@@ -1,0 +1,3 @@
+# Estado deseado del ambiente (GitOps). Generado por el pipeline; no editar a mano.
+environment: production
+model_version: null

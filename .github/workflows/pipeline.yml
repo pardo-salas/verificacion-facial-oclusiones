@@ -1,0 +1,234 @@
+name: CD - Entrenamiento, registro y despliegue
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cd-main
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+  issues: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PYTHONPATH: src
+
+jobs:
+  entrenar:
+    name: Datos -> entrenamiento -> evaluación -> compuertas -> registro
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.decision.outputs.version }}
+      model_file: ${{ steps.decision.outputs.model_file }}
+      promote: ${{ steps.decision.outputs.promote }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Caché del dataset LFW
+        uses: actions/cache@v4
+        with:
+          path: ~/scikit_learn_data
+          key: lfw-funneled-v1
+      - name: Entrenar v1 (Eigenfaces) y v2 (LBP regional), evaluar y aplicar compuertas
+        run: |
+          mkdir -p reports
+          python -m faceverif.train --params params.yaml 2>&1 | tee reports/train.log
+      - name: Leer decisión
+        id: decision
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          d = json.load(open("reports/decision.json"))
+          print(f"version={d.get('selected') or ''}")
+          print(f"model_file={d.get('model_file') or ''}")
+          print(f"promote={'true' if d.get('selected') and d.get('beats_champion') else 'false'}")
+          PY
+      - name: Resumen en la ejecución
+        if: always()
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          m = json.load(open("reports/metrics.json"))
+          print("## Resultados de entrenamiento\n")
+          print("| Modelo | AUC | EER | FAR | FRR | EER cubrebocas | Latencia (ms/par) | Compuertas |")
+          print("|---|---|---|---|---|---|---|---|")
+          for n, r in m["models"].items():
+              o = r["overall"]
+              g = "OK" if not r["gate_failures"] else "; ".join(r["gate_failures"])
+              print(f"| {n} | {o['auc']:.3f} | {o['eer']:.3f} | {o['far']:.3f} | {o['frr']:.3f} | "
+                    f"{r['by_condition']['cubrebocas']['eer']:.3f} | {r['latency_ms_per_pair']:.2f} | {g} |")
+          print(f"\n**Decisión:** {m['decision']}")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: modelos
+          path: artifacts/models/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reportes-entrenamiento
+          path: reports/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: estado-registro
+          path: |
+            registry/
+            audit/
+
+  desplegar-staging:
+    name: Imagen Docker -> prueba de humo -> GHCR -> GitOps staging
+    needs: entrenar
+    if: needs.entrenar.outputs.promote == 'true'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.entrenar.outputs.version }}
+      MODEL_FILE: ${{ needs.entrenar.outputs.model_file }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with: { name: modelos, path: artifacts/models }
+      - uses: actions/download-artifact@v4
+        with: { name: reportes-entrenamiento, path: reports }
+      - uses: actions/download-artifact@v4
+        with: { name: estado-registro, path: . }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Construir imagen versionada
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${VERSION}-${GITHUB_SHA::7}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker build --build-arg MODEL_FILE="artifacts/models/${MODEL_FILE}" \
+                       --build-arg MODEL_VERSION="${VERSION}" -t "$IMAGE" .
+      - name: Prueba de humo y carga ligera (pares con cubrebocas de identidades no vistas)
+        run: |
+          docker run -d -p 8080:8080 --name faceverif "$IMAGE"
+          python scripts/smoke_test.py --url http://localhost:8080 --pairs reports/smoke_pairs.npz --out reports/smoke.json
+      - if: always()
+        run: docker logs faceverif || true
+      - name: Publicar imagen en GHCR
+        run: docker push "$IMAGE"
+      - name: Promover a staging (GitOps)
+        run: python -m faceverif.promote --env staging --image "$IMAGE" --actor "github-actions/${GITHUB_ACTOR}"
+      - name: Publicar modelo como Release (artefacto versionado)
+        run: |
+          gh release create "$VERSION" "artifacts/models/${MODEL_FILE}" reports/metrics.json \
+            reports/comparacion_eer.png reports/roc_*.png reports/smoke.json \
+            --title "Modelo $VERSION" \
+            --notes "Modelo promovido a staging. Commit ${GITHUB_SHA}. Imagen ${IMAGE}. Ver metrics.json."
+      - name: Commit del estado deseado (registro + manifiesto + auditoría)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add registry/ audit/ deploy/environments/staging.yaml
+          git commit -m "gitops(staging): desplegar ${VERSION} [skip ci]"
+          git pull --rebase origin main && git push origin HEAD:main
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reporte-smoke
+          path: reports/smoke.json
+
+  validar-staging:
+    name: Replay de tráfico con deriva (monitoreo en staging)
+    needs: [entrenar, desplegar-staging]
+    runs-on: ubuntu-latest
+    env:
+      MODEL_FILE: ${{ needs.entrenar.outputs.model_file }}
+      VERSION: ${{ needs.entrenar.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with: { name: modelos, path: artifacts/models }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/scikit_learn_data
+          key: lfw-funneled-v1
+      - name: Monitoreo de deriva y desempeño (14 días simulados)
+        run: |
+          mkdir -p reports
+          python -m faceverif.monitor --params params.yaml --model "artifacts/models/${MODEL_FILE}" 2>&1 | tee reports/monitor.log
+      - name: Abrir issue si hay alertas
+        run: |
+          if [ "$(cat reports/monitoring_alert.txt)" = "1" ]; then
+            python scripts/issue_body.py reports/monitoring.json > /tmp/issue.md
+            gh issue create --title "Alerta de monitoreo: ${VERSION}" --body-file /tmp/issue.md
+          fi
+      - name: Commit de auditoría
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audit/
+          git commit -m "audit: monitoreo de ${VERSION} [skip ci]" || exit 0
+          git pull --rebase origin main && git push origin HEAD:main
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reportes-monitoreo
+          path: reports/
+
+  promover-produccion:
+    name: Promoción a producción (aprobación manual)
+    needs: [entrenar, validar-staging]
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      VERSION: ${{ needs.entrenar.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pyyaml==6.0.2
+      - name: Promover (GitOps)
+        run: |
+          IMAGE=$(python -c "import yaml;print(yaml.safe_load(open('deploy/environments/staging.yaml'))['image'])")
+          python -m faceverif.promote --env production --version "$VERSION" --image "$IMAGE" --actor "aprobado/${GITHUB_ACTOR}"
+      - name: Commit del estado deseado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add registry/ audit/ deploy/environments/production.yaml
+          git commit -m "gitops(production): desplegar ${VERSION} [skip ci]"
+          git pull --rebase origin main && git push origin HEAD:main

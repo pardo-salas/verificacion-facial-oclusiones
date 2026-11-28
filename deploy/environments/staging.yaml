@@ -1,0 +1,3 @@
+# Estado deseado del ambiente (GitOps). Generado por el pipeline; no editar a mano.
+environment: staging
+model_version: null
