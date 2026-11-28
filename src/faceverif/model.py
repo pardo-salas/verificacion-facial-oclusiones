@@ -70,7 +70,8 @@ class RegionalLBPVerifier:
     UPPER = 0.52   # fracción superior del rostro: frente, cejas, ojos
 
     def __init__(self, lbp_points=8, lbp_radius=1, grid=(6, 5), pca_components=200,
-                 upper_weight=0.6, train_augmentation=True, low_light_augmentation=False, seed=0):
+                 upper_weight=0.6, train_augmentation=True, low_light_augmentation=False,
+                 use_lda=True, seed=0):
         self.lbp_points = lbp_points
         self.lbp_radius = lbp_radius
         self.grid = tuple(grid)
@@ -78,6 +79,7 @@ class RegionalLBPVerifier:
         self.upper_weight = upper_weight
         self.train_augmentation = train_augmentation
         self.low_light_augmentation = low_light_augmentation
+        self.use_lda = use_lda
         self.seed = seed
 
     def _regions(self, images):
@@ -92,6 +94,9 @@ class RegionalLBPVerifier:
     def _projector(self, x, labels):
         n_cls = len(np.unique(labels))
         n_pca = min(self.pca_components, x.shape[0] - n_cls, x.shape[1])
+        if not self.use_lda:   # PCA blanqueado: generaliza mejor si LDA sobreajusta identidades
+            return make_pipeline(StandardScaler(), PCA(n_components=max(n_pca, 2), whiten=True,
+                                                       random_state=self.seed)).fit(x)
         pipe = make_pipeline(StandardScaler(),
                              PCA(n_components=max(n_pca, 2), random_state=self.seed),
                              LinearDiscriminantAnalysis())
@@ -132,5 +137,6 @@ def build(name: str, cfg: dict):
                                    train_augmentation=cfg["occlusion"]["train_augmentation"],
                                    low_light_augmentation=cfg["occlusion"].get(
                                        "low_light_augmentation", False),
+                                   use_lda=p.get("use_lda", True),
                                    seed=seed)
     raise ValueError(name)

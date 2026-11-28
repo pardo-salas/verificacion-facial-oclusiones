@@ -68,6 +68,39 @@ def evaluate(model, ds, cfg, thr=None, seed_offset=0):
             "robustness": {"iluminacion_baja": low}}, scores, labels
 
 
+def search_v2(cfg, train, val, reports_dir):
+    """Búsqueda de hiperparámetros de v2 SÓLO con el conjunto de validación.
+
+    El conjunto de prueba no participa: así la métrica final sigue siendo una estimación
+    honesta del desempeño con personas nunca vistas.
+    """
+    cands = cfg.get("search", {}).get("v2_lbp_regional")
+    if not cands:
+        return None
+    base = cfg["models"]["v2_lbp_regional"]
+    small = copy.deepcopy(cfg)
+    small["data"]["pairs_per_condition"] = cfg["search"].get("val_pairs_per_condition", 600)
+    rows = []
+    for k, cand in enumerate(cands):
+        params = {**base, **cand}
+        trial = copy.deepcopy(cfg)
+        trial["models"]["v2_lbp_regional"] = params
+        t = time.time()
+        model = build("v2_lbp_regional", trial).fit(train.images, train.labels)
+        m, _, _ = evaluate(model, val, small, seed_offset=100)
+        rows.append({"candidate": k, "params": params, "val_auc": m["overall"]["auc"],
+                     "val_eer": m["overall"]["eer"],
+                     "val_eer_cubrebocas": m["by_condition"]["cubrebocas"]["eer"],
+                     "seconds": time.time() - t})
+        print(f"[búsqueda] cand {k}: {cand} -> AUC_val={m['overall']['auc']:.3f} "
+              f"EER_val={m['overall']['eer']:.3f} ({rows[-1]['seconds']:.0f}s)", flush=True)
+    best = min(rows, key=lambda r: r["val_eer"])
+    out = {"candidates": rows, "best_params": best["params"], "best_val_eer": best["val_eer"]}
+    with open(os.path.join(reports_dir, "busqueda_v2.json"), "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=2, ensure_ascii=False)
+    return out
+
+
 def check_gates(metrics: dict, gates: dict) -> list[str]:
     fails = []
     o = metrics["overall"]
@@ -176,6 +209,13 @@ def main(argv=None) -> int:
     if not dv["passed"]:
         audit.log_event(args.audit, "data_validation_failed", git_sha=sha, errors=dv["errors"])
         return 1
+
+    search = search_v2(cfg, train, val, args.reports)
+    if search:
+        cfg["models"]["v2_lbp_regional"] = search["best_params"]
+        audit.log_event(args.audit, "hyperparameter_search", git_sha=sha,
+                        best_params=search["best_params"], best_val_eer=search["best_val_eer"],
+                        n_candidates=len(search["candidates"]))
 
     results = {}
     for name in cfg["models"]:

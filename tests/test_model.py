@@ -22,3 +22,13 @@ def test_training_is_deterministic(synth, cfg):
     s1 = build("v2_lbp_regional", cfg).fit(tr.images, tr.labels).score(te.images[:6], te.images[6:12])
     s2 = build("v2_lbp_regional", cfg).fit(tr.images, tr.labels).score(te.images[:6], te.images[6:12])
     assert np.allclose(s1, s2)
+
+
+def test_v2_without_lda_works(synth, cfg):
+    import copy
+    c = copy.deepcopy(cfg)
+    c["models"]["v2_lbp_regional"]["use_lda"] = False
+    tr, _, te = split_by_identity(synth, 0.3, 0.15, seed=0)
+    s = build("v2_lbp_regional", c).fit(tr.images, tr.labels)
+    a, b, y = make_pairs(te, 200, "sin_oclusion", seed=1)
+    assert summarize(y, s.score(a, b), 0.5)["auc"] > 0.8

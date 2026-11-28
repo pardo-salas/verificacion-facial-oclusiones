@@ -24,6 +24,18 @@ models:
     pca_components: 200
     upper_weight: 0.6           # peso de la región periocular en la fusión de puntajes
 
+# Iteración 2 (optimización): la ejecución #1 en GitHub falló las compuertas
+# (v2: AUC 0.722, EER 0.342). Se buscan hiperparámetros con validación; prueba intacta.
+search:
+  val_pairs_per_condition: 600
+  v2_lbp_regional:
+    - {}                                                    # configuración de la ejecución #1
+    - {use_lda: false}
+    - {grid: [8, 6], lbp_radius: 2, lbp_points: 16}
+    - {grid: [8, 6], lbp_radius: 2, lbp_points: 16, use_lda: false}
+    - {grid: [8, 6], lbp_radius: 2, lbp_points: 16, pca_components: 120}
+    - {grid: [8, 6], lbp_radius: 2, lbp_points: 16, upper_weight: 0.4}
+
 quality_gates:                  # si un modelo no los cumple, el pipeline se detiene
   min_auc_overall: 0.80
   max_eer_overall: 0.28
